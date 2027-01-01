@@ -14,19 +14,26 @@
 article{overflow-wrap:anywhere} .memo{white-space:pre-wrap}
 #filter{margin:12px 0}#filter button{flex:1}
 #month{border-top:1px solid #414943;margin-top:22px}
-</style><script src="https://telegram.org/js/telegram-web-app.js"></script><body><h1>Kuznetsov LED CRM</h1><nav><button class="green" onclick="show('calendar')">Календарь</button><button onclick="show('all')">Клиенты</button><button onclick="show('new')">+ Клиент</button></nav><p id="stats"></p><section id="calendar"><nav id="filter"><button id="now" onclick="reset()">Сегодня</button><button id="past" onclick="overdue=true;render()">Просрочено</button></nav>
-<nav style="flex-wrap:nowrap"><button id="prev" aria-label="Назад на четыре дня" onclick="move(-1)">‹</button><div id="days" style="flex:1"></div><button id="next" aria-label="Вперёд на четыре дня" onclick="move(1)">›</button></nav>
+.contactBar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.contactBar a{display:grid;place-items:center;min-height:44px;padding:8px;flex:auto;background:#a6ef45;color:#102000;border-radius:10px;font-size:15px;text-decoration:none;font-weight:600}.contactBar a+a{background:#164461;color:#e3f6ff}#weekNav{justify-content:space-between;margin:10px 0}#prev,#next{width:44px;height:44px;padding:0;font-size:24px}#days{gap:3px;margin-bottom:6px}#days button{padding:7px 0;line-height:1.45}#days strong{display:block;font-size:18px}#range{font-size:14px}#days button[aria-current]{border-color:#a6ef45}</style><script src="https://telegram.org/js/telegram-web-app.js"></script><body><h1>Kuznetsov LED CRM</h1><nav id="tabs"><button class="green" aria-current="page" onclick="show('calendar')">Календарь</button><button onclick="show('all')">Клиенты</button><button onclick="show('new')">+ Клиент</button></nav><p id="stats"></p><section id="calendar"><nav id="filter"><button id="now" onclick="reset()">Сегодня</button><button id="past" onclick="overdue=true;render()">Просрочено</button></nav>
+<nav id="weekNav"><button id="prev" aria-label="Предыдущая неделя" onclick="move(-1)">‹</button><strong id="range"></strong><button id="next" aria-label="Следующая неделя" onclick="move(1)">›</button></nav><div id="days"></div><small>Под датой — количество звонков</small>
 <div id="tasks"></div><div id="month"><nav id="monthNav"><button aria-label="Предыдущий месяц" onclick="shiftMonth(-1)">‹</button><strong id="title"></strong><button aria-label="Следующий месяц" onclick="shiftMonth(1)">›</button></nav><div id="monthGrid"></div><p><small>🟢 Звонки　🔴 Просрочено</small></p></div></section><section id="all" hidden><input id="search" type="search" placeholder="Имя, телефон, авто или услуга" oninput="render()"><div id="clients"></div><button onclick="backup()">Скачать резервную копию</button><p><label>Восстановить копию <input type="file" accept=".json" onchange="restore(this)"></label></p></section><section id="new" hidden><form id="form"><input name="phone" type="tel" required placeholder="Телефон"><input name="name" placeholder="Имя"><input name="car" placeholder="Автомобиль"><input name="service" placeholder="Услуга"><input name="price" type="number" min="0" placeholder="Цена, ₽"><textarea name="note" placeholder="О чём договорились"></textarea><button class="green">Сохранить клиента</button></form></section><p><small>Данные сохраняются локально в браузере. Делайте резервные копии. Уведомлений нет.</small></p><script>
-const $=id=>document.getElementById(id), key='kled-crm-v1', steps=[1,3,7,14];const span=4;let data=[],offset=0,selected=0;
+const $=id=>document.getElementById(id), key='kled-crm-v1', steps=[1,3,7,14];const span=7;let data=[],offset=monday(0),selected=0;
 try{data=JSON.parse(localStorage.getItem(key)||'[]')}catch(e){alert('Не удалось прочитать базу')}
 function day(n=0,base=new Date()){let d=new Date(base);d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function save(){try{localStorage.setItem(key,JSON.stringify(data));return true}catch(e){alert('Не удалось сохранить данные. Сделайте резервную копию.');return false}}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function show(id){for(let x of ['calendar','all','new'])$(x).hidden=x!==id;render()}
+function show(id){
+ Array.from($('tabs').children).forEach((el,i)=>{
+ const active=['calendar','all','new'][i]===id;
+ el.classList.toggle('green',active);
+ if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
+ });
+for(let x of ['calendar','all','new'])$(x).hidden=x!==id;render()}
 let overdue=false,month=day().slice(0,7);
-function pick(n,align=false){selected=n;if(align||n<offset||n>=offset+span)offset=n;overdue=false;month=day(n).slice(0,7);render()}
-function move(n){pick(offset+n*span,true)}
-function reset(){pick(0,true)}
+function monday(n){return n-(new Date(day(n)+'T12:00').getDay()+6)%7}
+function pick(n){selected=n;offset=monday(n);overdue=false;month=day(n).slice(0,7);render()}
+function move(n){pick(selected+n*span)}
+function reset(){pick(0)}
 function shiftMonth(n){let d=new Date(month+'-01T12:00');d.setMonth(d.getMonth()+n);month=day(0,d).slice(0,7);render()}
 function openDate(s){pick((Date.parse(s)-Date.parse(day()))/86400000);$('calendar').scrollIntoView()}
 function editNote(i,btn){
@@ -36,7 +43,31 @@ function saveNote(i,btn){
 let c=data[i],old=c.note;c.note=btn.closest('.editor').querySelector('textarea').value.trim();if(save())render();else c.note=old
 }
 function pending(c){return c.status==='В работе'?c.tasks.filter(t=>!t.done):[]}
-function card(c,t){let i=data.indexOf(c),j=t?c.tasks.indexOf(t):-1;return `<article><b>${esc(c.name||'Клиент')} · ${esc(c.car)}</b><p><a href="tel:${esc(c.phone.replace(/[^+0-9]/g,''))}">${esc(c.phone)}</a> · ${esc(c.service)} · ${esc(c.price)} ₽</p><p class="memo">${esc(c.note)}</p><div class="editor" hidden><textarea rows="3" aria-label="О чём договорились">${esc(c.note)}</textarea><button onclick="saveNote(${i},this)">Сохранить заметку</button> <button onclick="render()">Отмена</button></div><small>${esc(c.status)} ${t?' · +'+t.step+' дн. · '+t.date:''}</small><div class="actions">${t?`<button onclick="act(${i},${j},'call')">Позвонил</button>`:''}${c.status==='В работе'?`<button onclick="act(${i},${j},'book')">Записан</button><button onclick="act(${i},${j},'lost')">Слился</button>`:''}<button onclick="editNote(${i},this)">Заметка</button><button onclick="historyOf(${i})">История</button></div></article>`}
+function digits(phone){
+ let n=phone.replace(/\D/g,'');
+ if(!phone.trim().startsWith('+')){
+ if(/^8\d{10}$/.test(n))n='7'+n.slice(1);
+ else if(n.length===10)n='7'+n;
+ }
+ return n;
+}
+async function copyPhone(btn,n){
+ try{await navigator.clipboard.writeText(n);btn.textContent='Номер скопирован';setTimeout(()=>btn.textContent='Скопировать номер',2500)}
+ catch{const input=btn.nextElementSibling;input.hidden=false;input.focus();input.select();btn.textContent='Выделите номер и нажмите «Скопировать»'}
+}
+function contactBar(phone){
+ const n=digits(phone);
+ if(!/^[1-9]\d{6,14}$/.test(n))return '<small>Уточните номер с кодом страны</small>';
+ return `<div class="contactBar"><a href="tel:+${n}">Позвонить</a><a href="https://t.me/+${n}" onclick="return openChat(this.href)">Написать в Telegram</a><button type="button" style="width:100%" onclick="copyPhone(this,'+${n}')">Скопировать номер</button><input readonly hidden value="+${n}" aria-label="Номер для копирования"></div>`;
+}
+function openChat(url){
+ const app=window.Telegram?.WebApp;
+ if(app?.openTelegramLink && app.platform!=='unknown'){
+ try{app.openTelegramLink(url);return false}catch{}
+ }
+ return true;
+}
+function card(c,t){let i=data.indexOf(c),j=t?c.tasks.indexOf(t):-1;return `<article><b>${esc(c.name||'Клиент')} · ${esc(c.car)}</b><p><a href="tel:+${digits(c.phone)}">${esc(c.phone)}</a> · ${esc(c.service)} · ${esc(c.price)} ₽</p>${contactBar(c.phone)}<p class="memo">${esc(c.note)}</p><div class="editor" hidden><textarea rows="3" aria-label="О чём договорились">${esc(c.note)}</textarea><button onclick="saveNote(${i},this)">Сохранить заметку</button> <button onclick="render()">Отмена</button></div><small>${esc(c.status)} ${t?' · +'+t.step+' дн. · '+t.date:''}</small><div class="actions">${t?`<button onclick="act(${i},${j},'call')">Позвонил</button>`:''}${c.status==='В работе'?`<button onclick="act(${i},${j},'book')">Записан</button><button onclick="act(${i},${j},'lost')">Слился</button>`:''}<button onclick="editNote(${i},this)">Заметка</button><button onclick="historyOf(${i})">История</button></div></article>`}
 function act(i,j,a){let c=data[i];if(a==='call'){if(c.tasks[j].done)return;c.tasks[j].done=true;c.history.push(day()+' — Позвонил (+ '+c.tasks[j].step+')')}else{if(!confirm(a==='book'?'Клиент записан?':'Клиент отказался?'))return;c.status=a==='book'?'Записан':'Слился';c.history.push(day()+' — '+c.status)}save();render()}
 function historyOf(i){alert(data[i].history.join('\n'))}
 function render(){let today=day(),target=day(selected);$('stats').textContent='В работе: '+data.filter(c=>c.status==='В работе').length+' · Записаны: '+data.filter(c=>c.status==='Записан').length+' · Слились: '+data.filter(c=>c.status==='Слился').length;
@@ -49,10 +80,13 @@ for(let c of data)for(let t of pending(c)){
 $('now').className=!overdue&&selected===0?'active':'';
 $('past').className=overdue?'active':'';
 $('past').textContent='Просрочено'+(late.length?' · '+late.length:'');
-$('days').style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
+offset=monday(selected);
+const label=n=>new Date(day(n)+'T12:00').toLocaleDateString('ru',{day:'numeric',month:'short'});
+$('range').textContent=label(offset)+' — '+label(offset+6);
+$('days').style.gridTemplateColumns='repeat(7,minmax(0,1fr))';
 $('days').innerHTML=Array.from({length:span},(_,i)=>{
- let n=offset+i,d=day(n);
- return `<button class="${!overdue&&n===selected?'active':''}" onclick="pick(${n})">${new Date(d+'T12:00').toLocaleDateString('ru',{weekday:'short'})}<br><strong>${d.slice(8)}.${d.slice(5,7)}</strong><br>${counts[d]||0} зв.</button>`
+ const n=offset+i,d=day(n);
+ return `<button class="${!overdue&&n===selected?'active':''}" ${n===0?'aria-current="date"':''} aria-label="${label(n)}, звонков: ${counts[d]||0}" onclick="pick(${n})">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][i]}<strong>${Number(d.slice(8))}</strong>${counts[d]||0}</button>`
 }).join('');
 let list=overdue?late.sort((a,b)=>a[1].date.localeCompare(b[1].date)).map(([c,t])=>card(c,t)):tasks;
 $('tasks').innerHTML='<h3>'+(overdue?'Просроченные звонки':new Date(target+'T12:00').toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</h3>'+(list.join('')||'<p>'+(overdue?'Нет просроченных звонков':'На этот день звонков нет')+'</p>');
